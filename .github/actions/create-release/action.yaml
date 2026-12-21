@@ -5,11 +5,37 @@ inputs:
   tag:
     description: 'Tag for the release'
     required: true
+  base-image:
+    description: 'Base image (with digest) the app image was built on. Shown in the release body.'
+    required: false
+    default: ''
 
 runs:
   using: composite
   steps:
+    - name: Compose release body
+      id: body
+      shell: bash
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        BASE_IMAGE: ${{ inputs.base-image }}
+      run: |
+        delimiter="EOF_$(openssl rand -hex 8)"
+        {
+          echo "body<<$delimiter"
+          if [ "$EVENT_NAME" = 'schedule' ]; then
+            echo '**Scheduled rebuild** to pick up a new base image.'
+            echo
+          fi
+          if [ -n "$BASE_IMAGE" ]; then
+            echo "Base image: \`$BASE_IMAGE\`"
+            echo
+          fi
+          echo "$delimiter"
+        } >> "$GITHUB_OUTPUT"
     - name: Create release
       uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
       with:
         tag: ${{ inputs.tag }}
+        body: ${{ steps.body.outputs.body }}
+        generateReleaseNotes: true

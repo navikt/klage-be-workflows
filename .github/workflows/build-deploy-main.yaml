@@ -18,9 +18,50 @@ on:
         default: '10m'
         description: 'How long nais deploy waits for the prod rollout to finish (e.g. 20m).'
 
+# Scheduled runs only build and deploy when the base image in the Dockerfile has a new digest.
+# Push and manual runs always build. The digest of the last successful prod deploy is kept in the Actions cache.
 jobs:
+  check-base-image:
+    name: Check base image
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      image: ${{ steps.digest.outputs.image }}
+      digest: ${{ steps.digest.outputs.digest }}
+      changed: ${{ steps.cache.outputs.cache-hit != 'true' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: Dockerfile
+          sparse-checkout-cone-mode: false
+      - uses: nais/login@v0
+        with:
+          team: klage
+      - name: Resolve base image digest
+        id: digest
+        run: |
+          image=$(awk '/^FROM/ {print $2; exit}' Dockerfile)
+          digest=$(docker buildx imagetools inspect "$image" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "Base image $image has digest $digest"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Look up digest of last deploy
+        id: cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: base-image-digest
+          key: base-image-${{ steps.digest.outputs.digest }}
+          lookup-only: true
+
   build-and-deploy-to-dev:
     name: Build and deploy to dev
+    needs: check-base-image
+    # If the check fails, build anyway so security updates are not silently skipped.
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.check-base-image.result != 'success' || needs.check-base-image.outputs.changed == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -44,7 +85,7 @@ jobs:
           nav-environment: dev
 
   e2e-tests:
-    if: inputs.e2e-tests != 'none'
+    if: ${{ !cancelled() && needs.build-and-deploy-to-dev.result == 'success' && inputs.e2e-tests != 'none' }}
     uses: navikt/klage-workflows/.github/workflows/e2e-tests.yaml@main
     needs: build-and-deploy-to-dev
     with:
@@ -54,8 +95,8 @@ jobs:
 
   deploy-to-prod:
     name: Deploy to prod and create release
-    needs: [build-and-deploy-to-dev, e2e-tests]
-    if: ${{ !failure() && !cancelled() }}
+    needs: [check-base-image, build-and-deploy-to-dev, e2e-tests]
+    if: ${{ !cancelled() && needs.build-and-deploy-to-dev.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.e2e-tests.result) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -72,3 +113,21 @@ jobs:
         uses: navikt/klage-workflows/.github/actions/create-release@main
         with:
           tag: ${{ needs.build-and-deploy-to-dev.outputs.tag }}
+          base-image: ${{ needs.check-base-image.outputs.digest != '' && format('{0}@{1}', needs.check-base-image.outputs.image, needs.check-base-image.outputs.digest) || '' }}
+
+  save-base-image-digest:
+    name: Remember base image digest
+    needs: [check-base-image, deploy-to-prod]
+    if: ${{ !cancelled() && needs.deploy-to-prod.result == 'success' && needs.check-base-image.outputs.digest != '' && needs.check-base-image.outputs.changed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Write digest
+        env:
+          DIGEST: ${{ needs.check-base-image.outputs.digest }}
+        run: echo "$DIGEST" > base-image-digest
+      - uses: actions/cache/save@v6.1.0
+        with:
+          path: base-image-digest
+          key: base-image-${{ needs.check-base-image.outputs.digest }}
