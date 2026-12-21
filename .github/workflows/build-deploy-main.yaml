@@ -17,6 +17,21 @@ on:
         required: false
         default: '10m'
         description: 'How long nais deploy waits for the prod rollout to finish (e.g. 20m).'
+      dev-cluster:
+        type: string
+        required: false
+        default: 'dev-gcp'
+        description: 'Nais cluster for the dev deploy.'
+      prod-cluster:
+        type: string
+        required: false
+        default: 'prod-gcp'
+        description: 'Nais cluster for the prod deploy.'
+      deploy-to-prod:
+        type: boolean
+        required: false
+        default: true
+        description: 'Set to false for apps that only run in dev. No release is created then.'
 
 # Scheduled runs only build and deploy when the base image in the Dockerfile has a new digest.
 # Push and manual runs always build. The digest of the last successful prod deploy is kept in the Actions cache.
@@ -81,7 +96,7 @@ jobs:
         uses: navikt/klage-workflows/.github/actions/deploy-nais-app@main
         with:
           image: ${{ steps.build.outputs.image }}
-          nav-cluster: dev-gcp
+          nav-cluster: ${{ inputs.dev-cluster }}
           nav-environment: dev
 
   e2e-tests:
@@ -96,7 +111,7 @@ jobs:
   deploy-to-prod:
     name: Deploy to prod and create release
     needs: [check-base-image, build-and-deploy-to-dev, e2e-tests]
-    if: ${{ !cancelled() && needs.build-and-deploy-to-dev.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.e2e-tests.result) }}
+    if: ${{ !cancelled() && inputs.deploy-to-prod && needs.build-and-deploy-to-dev.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.e2e-tests.result) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -106,7 +121,7 @@ jobs:
         uses: navikt/klage-workflows/.github/actions/deploy-nais-app@main
         with:
           image: ${{ needs.build-and-deploy-to-dev.outputs.image }}
-          nav-cluster: prod-gcp
+          nav-cluster: ${{ inputs.prod-cluster }}
           nav-environment: prod
           timeout: ${{ inputs.prod-deploy-timeout }}
       - name: Create release
@@ -117,8 +132,13 @@ jobs:
 
   save-base-image-digest:
     name: Remember base image digest
-    needs: [check-base-image, deploy-to-prod]
-    if: ${{ !cancelled() && needs.deploy-to-prod.result == 'success' && needs.check-base-image.outputs.digest != '' && needs.check-base-image.outputs.changed == 'true' }}
+    needs: [check-base-image, build-and-deploy-to-dev, e2e-tests, deploy-to-prod]
+    # Dev-only apps count as deployed once dev and e2e have succeeded.
+    if: >-
+      ${{ !cancelled() && needs.check-base-image.outputs.digest != '' && needs.check-base-image.outputs.changed == 'true' && (
+        (inputs.deploy-to-prod && needs.deploy-to-prod.result == 'success') ||
+        (!inputs.deploy-to-prod && needs.build-and-deploy-to-dev.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.e2e-tests.result))
+      ) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

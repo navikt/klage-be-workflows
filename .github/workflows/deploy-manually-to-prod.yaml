@@ -8,6 +8,11 @@ on:
         required: false
         default: '10m'
         description: 'How long nais deploy waits for the prod rollout to finish (e.g. 20m).'
+      prod-cluster:
+        type: string
+        required: false
+        default: 'prod-gcp'
+        description: 'Nais cluster for the prod deploy.'
 
 run-name: Prod deploy of ${{ github.ref_name }}
 
@@ -23,7 +28,7 @@ jobs:
       - uses: navikt/klage-workflows/.github/actions/deploy-nais-app-with-custom-checkout@main
         with:
           build-tag: ${{ github.sha }}
-          nav-cluster: prod-gcp
+          nav-cluster: ${{ inputs.prod-cluster }}
           nav-environment: prod
           timeout: ${{ inputs.prod-deploy-timeout }}
 

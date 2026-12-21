@@ -12,6 +12,11 @@ on:
         required: false
         default: '21'
         description: 'Java version used for the build JDK.'
+      dev-cluster:
+        type: string
+        required: false
+        default: 'dev-gcp'
+        description: 'Nais cluster for the dev deploy.'
 
 jobs:
   build-and-deploy-feature:
@@ -33,7 +38,7 @@ jobs:
         uses: navikt/klage-workflows/.github/actions/deploy-nais-app@main
         with:
           image: ${{ steps.build.outputs.image }}
-          nav-cluster: dev-gcp
+          nav-cluster: ${{ inputs.dev-cluster }}
           nav-environment: dev
 
   e2e-tests:
