@@ -131,7 +131,7 @@ dependencies:
             - 'oras-project/setup-oras@5e2f2482b30b0cb3e14e67f89a80c88c659a7c63'
             - 'sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532'
     'nais/deploy@6a9dcd6df697ec2d38edc78cadb0b9acd1232f50':
-        ref: 'v3'
+        ref: 'deploy-v3'
         commit: 'sha1-6a9dcd6df697ec2d38edc78cadb0b9acd1232f50'
         owner_id: 29488289
         repo_id: 166402203
@@ -184,7 +184,7 @@ dependencies:
         repo_id: 1048418871
     'navikt/kabal-e2e-tests@main':
         ref: 'main'
-        commit: 'sha1-d7567da1854adebd9b70d65133d687a5adced28c'
+        commit: 'sha1-f3c35dede7afd1f28d98f6453475b85db20eec2b'
         owner_id: 11848947
         repo_id: 448966332
         uses:
@@ -194,7 +194,7 @@ dependencies:
             - 'navikt/klage-job-status@37ae56a7c48a6c573115d29f38cd4fe3aa7ed1d2'
     'navikt/kabin-e2e-tests@main':
         ref: 'main'
-        commit: 'sha1-7a3d51bd32b40f55f6272ee4478d7a9661dac7b8'
+        commit: 'sha1-6e0c59e51b2af07d41c383658e7e90bb037a480e'
         owner_id: 11848947
         repo_id: 833101772
         uses:
@@ -204,7 +204,7 @@ dependencies:
             - 'navikt/klage-job-status@37ae56a7c48a6c573115d29f38cd4fe3aa7ed1d2'
     'navikt/kaka-e2e-tests@main':
         ref: 'main'
-        commit: 'sha1-6a1342fdbadf74a0ea37f1d5105e219b283927f6'
+        commit: 'sha1-60da39da19a053dafbca3e747cf5af0cd748170b'
         owner_id: 11848947
         repo_id: 448901246
         uses:
@@ -222,7 +222,7 @@ dependencies:
             - 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6'
     'navikt/klage-workflows@main':
         ref: 'main'
-        commit: 'sha1-d78b23953b59e761b7304528717bccf1dc6b39fe'
+        commit: 'sha1-c1f1c0bf9a9ebcceba643a3c15e126a63feeb993'
         owner_id: 11848947
         repo_id: 1114697711
         uses:
@@ -234,7 +234,7 @@ dependencies:
             - 'ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd'
     'navikt/klang-e2e-tests@main':
         ref: 'main'
-        commit: 'sha1-48ab8dd2488ecfc4f9a2aff36009ea42dcdbc034'
+        commit: 'sha1-f74f8f8bfa7f63da4449799993c3c53515091de4'
         owner_id: 11848947
         repo_id: 928830371
         uses:
